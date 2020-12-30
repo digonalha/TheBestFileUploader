@@ -2,24 +2,64 @@
     ViewData["Title"] = "Upload File";
 }
 
+<style>
+    .myHeader {
+        margin-bottom: 30px;
+    }
+    .row {
+        margin-top: 10px;
+    }
+    .progBar {
+        margin-top: 10px;
+        visibility: hidden;
+    }
+    .info {
+        visibility: hidden;
+    }
+</style>
+
 <div class="text-center">
-    <h1 class="progressBar">Selecione um arquivo para ser enviado...</h1>
+    <div class="myHeader">
+        <h3>Olá, eu sou o TheBestFileUploader!</h3>
+        <p>Selecione um arquivo e aguarde a transferência.</p>
+    </div>
+
+    <p class="progressBar"></p>
     @*@Html.TextBoxFor(model => model.Documentos, new { type = "file", multiple = "multiple" })*@
-    <input type="file" onchange="upload()" class="inputFile" title=" "/>
+    <input class="inputFile" type="file" onchange="upload()" />
+    <div class="row justify-content-center">
+        <small class="info"></small>
+    </div>
+    <div class="row justify-content-center">
+        <progress class="progBar" value="1" max="100"></progress>
+    </div>
 
 </div>
 
 <script>
     async function uploadComplete(fileName) {
-        $(".progressBar").text(`Fazendo merge dos arquivos parciais...`);
 
         let formData = new FormData();
 
         formData.append('fileName', fileName);
 
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", "/File/UploadComplete", true);
-        xhr.send(formData);        
+        await $.ajax({
+            async: false,
+            type: "POST",
+            url: "/File/UploadComplete",
+            data: formData,
+            processData: false,
+            contentType: false,
+            timeout: 300000, // 5 minutos
+        });
+
+
+        $(".progBar").css({ "visibility": "hidden" });
+        $('.inputFile').removeAttr('disabled');
+        $('.inputFile').val('');
+
+        $(".info").css({ "visibility": "visible" });
+        $('.info').text(`Upload do arquivo "${fileName}" finalizado!`);
     }
 
     async function upload() {
@@ -27,17 +67,15 @@
         const blob = input[0].files[0];
 
         if (!blob) {
-            $(".progressBar").text('Ocorreu um erro ao tentar fazer o upload. Verifique o arquivo...');
             return;
         }
 
-        $(".progressBar").text('Iniciando envio...');
+        $('.inputFile').attr('disabled', 'disabled');
+        $(".progBar").css({ "visibility": "visible" });
 
         await parseFileToSend(blob);
         //ao finalizar o envio dos arquivos:
         await uploadComplete(blob.name);
-
-        $(".progressBar").text(`Xaxing! Envio do arquivo '${fileName}' finalizado.`);
     }
 
     async function parseFileToSend(blob) {
@@ -59,8 +97,9 @@
             await uploadFileChunk(chunk, fileNameWithExt, order);
 
             order++;
-
-            $(".progressBar").text(`${parseInt((totalchunk / blob.size) * 100)}%`);
+            const perc = parseInt((totalchunk / blob.size) * 100);
+            $('.progBar').attr('value', perc);
+            $('.progCount').text(`${perc}%`);
         }
     }
 
@@ -83,6 +122,5 @@
             timeout: 300000, // 5 minutos
         });
     }
-
 
 </script>
