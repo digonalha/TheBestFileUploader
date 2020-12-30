@@ -1,0 +1,88 @@
+﻿@{
+    ViewData["Title"] = "Upload File";
+}
+
+<div class="text-center">
+    <h1 class="progressBar">Selecione um arquivo para ser enviado...</h1>
+    @*@Html.TextBoxFor(model => model.Documentos, new { type = "file", multiple = "multiple" })*@
+    <input type="file" onchange="upload()" class="inputFile" title=" "/>
+
+</div>
+
+<script>
+    async function uploadComplete(fileName) {
+        $(".progressBar").text(`Fazendo merge dos arquivos parciais...`);
+
+        let formData = new FormData();
+
+        formData.append('fileName', fileName);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/File/UploadComplete", true);
+        xhr.send(formData);        
+    }
+
+    async function upload() {
+        const input = $('.inputFile');
+        const blob = input[0].files[0];
+
+        if (!blob) {
+            $(".progressBar").text('Ocorreu um erro ao tentar fazer o upload. Verifique o arquivo...');
+            return;
+        }
+
+        $(".progressBar").text('Iniciando envio...');
+
+        await parseFileToSend(blob);
+        //ao finalizar o envio dos arquivos:
+        await uploadComplete(blob.name);
+
+        $(".progressBar").text(`Xaxing! Envio do arquivo '${fileName}' finalizado.`);
+    }
+
+    async function parseFileToSend(blob) {
+        const fileNameWithExt = blob.name;
+        const maxChunkSizeInMB = 25 //MB
+        const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
+
+        let start = 0;
+        let end = chunkInBytes;
+        let order = 0;
+        let totalchunk = 0;
+
+        while (start < blob.size) {
+            const chunk = blob.slice(start, end);
+            start = end;
+            end = start + chunkInBytes;
+            totalchunk += chunk.size;
+
+            await uploadFileChunk(chunk, fileNameWithExt, order);
+
+            order++;
+
+            $(".progressBar").text(`${parseInt((totalchunk / blob.size) * 100)}%`);
+        }
+    }
+
+    async function uploadFileChunk(chunk, fileName, order) {
+        const formData = new FormData();
+
+        formData.append("order", order);
+        formData.append("fileName", fileName);
+        formData.append("chunk", chunk);
+
+        console.log(chunk);
+
+        await $.ajax({
+            async: false,
+            type: "POST",
+            url: "/File/UploadChunk",
+            data: formData,
+            processData: false,
+            contentType: false,
+            timeout: 300000, // 5 minutos
+        });
+    }
+
+
+</script>

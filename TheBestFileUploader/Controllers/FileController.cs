@@ -1,0 +1,100 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using TheBestFileUploader.Models;
+
+namespace TheBestFileUploader.Controllers
+{
+    public class FileController : Controller
+    {
+        const string TEMP_PATH = @"D:\repos\TheBestFileUploader\TheBestFileUploader\temp\";
+
+        private readonly ILogger<FileController> _logger;
+
+        public FileController(ILogger<FileController> logger) => _logger = logger;
+
+        public IActionResult Index() => View();
+
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+
+        [HttpPost]
+        public IActionResult UploadChunk(string fileName, string order)
+        {
+            try
+            {
+                order = order.PadLeft(5, '0');
+
+                var path = $@"{TEMP_PATH}{Path.GetFileNameWithoutExtension(fileName)}\";
+
+                if (!Directory.Exists(path)) Directory.CreateDirectory(path);
+
+                using (var fs = new FileStream(Path.Combine(path, $"{order}.PART"), FileMode.Create)) //System.IO.File.Create($"{path}\\{order}.PART"))
+                {
+                    var input = Request.Form.Files["chunk"];
+
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        input.CopyTo(ms);
+                        var chunk = ms.ToArray();
+                        fs.Write(chunk, 0, chunk.Length); 
+                    }                    
+                }
+
+                return Ok();
+            }
+            catch
+            {
+                return Error();
+            }
+        }
+
+        [HttpPost]
+        public IActionResult UploadComplete(string fileName)
+        {
+            try
+            {
+                var path = $@"{TEMP_PATH}{Path.GetFileNameWithoutExtension(fileName)}\";
+                List<string> filePaths = Directory.GetFiles(path).Where(i => !i.EndsWith(fileName)).ToList();
+
+                foreach (string item in filePaths)
+                    MergeFiles($"{TEMP_PATH}{fileName}", item);
+
+                Directory.Delete(path, true);
+
+                return Ok();
+            }
+            catch
+            {
+                throw;
+            }
+        }
+
+        private void MergeFiles(string mainFile, string part)
+        {
+            FileStream fs1 = null;
+            FileStream fs2 = null;
+            try
+            {
+                fs1 = System.IO.File.Open(mainFile, FileMode.Append);
+                fs2 = System.IO.File.Open(part, FileMode.Open);
+                byte[] fs2Content = new byte[fs2.Length];
+                fs2.Read(fs2Content, 0, (int)fs2.Length);
+                fs1.Write(fs2Content, 0, (int)fs2.Length);
+            }
+            catch
+            {
+                throw;
+            }
+            finally
+            {
+                fs1.Close();
+                fs2.Close();
+                System.IO.File.Delete(part);
+            }
+        }
+    }
+}
