@@ -47,31 +47,6 @@
 </div>
 
     <script>
-        async function uploadComplete(fileName) {
-
-            let formData = new FormData();
-
-            formData.append('fileName', fileName);
-
-            await $.ajax({
-                async: false,
-                type: "POST",
-                url: "/File/UploadComplete",
-                data: formData,
-                processData: false,
-                contentType: false,
-                timeout: 300000, // 5 minutos
-            });
-
-
-            $(".progBar").css({ "visibility": "collapse" });
-            $('.inputFile').removeAttr('disabled');
-            $('.inputFile').val('');
-
-            $(".info").css({ "visibility": "visible" });
-            $('.info').text(`Upload do arquivo "${fileName}" finalizado!`);
-        }
-
         async function upload() {
             const input = $('.inputFile');
             const blob = input[0].files[0];
@@ -134,4 +109,28 @@
             });
         }
 
+        async function uploadComplete(fileName) {
+
+            let formData = new FormData();
+
+            formData.append('fileName', fileName);
+
+            await $.ajax({
+                async: false,
+                type: "POST",
+                url: "/File/UploadComplete",
+                data: formData,
+                processData: false,
+                contentType: false,
+                timeout: 300000, // 5 minutos
+            });
+
+
+            $(".progBar").css({ "visibility": "collapse" });
+            $('.inputFile').removeAttr('disabled');
+            $('.inputFile').val('');
+
+            $(".info").css({ "visibility": "visible" });
+            $('.info').text(`Upload do arquivo "${fileName}" finalizado!`);
+        }
     </script>
