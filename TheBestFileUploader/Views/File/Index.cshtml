@@ -6,18 +6,20 @@
     .myHeader {
         margin-bottom: 30px;
     }
-    .row {
-        margin-top: 10px;
-    }
+
     .progBar {
-        margin-top: 10px;
-        visibility: hidden;
+        visibility: collapse;
     }
+
+    .inputFile{
+        margin-bottom: 30px;
+    }
+
     .info {
-        visibility: hidden;
+        height: auto;
+        visibility: collapse;
     }
 </style>
-
 <div class="text-center">
     <div class="myHeader">
         <h3>Olá, eu sou o TheBestFileUploader!</h3>
@@ -28,99 +30,108 @@
     @*@Html.TextBoxFor(model => model.Documentos, new { type = "file", multiple = "multiple" })*@
     <input class="inputFile" type="file" onchange="upload()" />
     <div class="row justify-content-center">
-        <small class="info"></small>
+        <small class="info">...</small>
     </div>
     <div class="row justify-content-center">
-        <progress class="progBar" value="1" max="100"></progress>
+        <progress class="progBar" value="0" max="100"></progress>
     </div>
+
+    <small class="link">ver arquivos enviados?</small>
+    @*<ul class="list-group">
+            @foreach ()
+            {
+                <li class="list-group-item">Cras justo odio</li>
+            }
+        </ul>*@
 
 </div>
 
-<script>
-    async function uploadComplete(fileName) {
+    <script>
+        async function uploadComplete(fileName) {
 
-        let formData = new FormData();
+            let formData = new FormData();
 
-        formData.append('fileName', fileName);
+            formData.append('fileName', fileName);
 
-        await $.ajax({
-            async: false,
-            type: "POST",
-            url: "/File/UploadComplete",
-            data: formData,
-            processData: false,
-            contentType: false,
-            timeout: 300000, // 5 minutos
-        });
+            await $.ajax({
+                async: false,
+                type: "POST",
+                url: "/File/UploadComplete",
+                data: formData,
+                processData: false,
+                contentType: false,
+                timeout: 300000, // 5 minutos
+            });
 
 
-        $(".progBar").css({ "visibility": "hidden" });
-        $('.inputFile').removeAttr('disabled');
-        $('.inputFile').val('');
+            $(".progBar").css({ "visibility": "collapse" });
+            $('.inputFile').removeAttr('disabled');
+            $('.inputFile').val('');
 
-        $(".info").css({ "visibility": "visible" });
-        $('.info').text(`Upload do arquivo "${fileName}" finalizado!`);
-    }
-
-    async function upload() {
-        const input = $('.inputFile');
-        const blob = input[0].files[0];
-
-        if (!blob) {
-            return;
+            $(".info").css({ "visibility": "visible" });
+            $('.info').text(`Upload do arquivo "${fileName}" finalizado!`);
         }
 
-        $('.inputFile').attr('disabled', 'disabled');
-        $(".progBar").css({ "visibility": "visible" });
+        async function upload() {
+            const input = $('.inputFile');
+            const blob = input[0].files[0];
 
-        await parseFileToSend(blob);
-        //ao finalizar o envio dos arquivos:
-        await uploadComplete(blob.name);
-    }
+            if (!blob) {
+                return;
+            }
 
-    async function parseFileToSend(blob) {
-        const fileNameWithExt = blob.name;
-        const maxChunkSizeInMB = 25 //MB
-        const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
+            $('.inputFile').attr('disabled', 'disabled');
+            $('.info').attr('visibility', 'collapse');
+            $(".progBar").css({ "visibility": "visible" });
 
-        let start = 0;
-        let end = chunkInBytes;
-        let order = 0;
-        let totalchunk = 0;
-
-        while (start < blob.size) {
-            const chunk = blob.slice(start, end);
-            start = end;
-            end = start + chunkInBytes;
-            totalchunk += chunk.size;
-
-            await uploadFileChunk(chunk, fileNameWithExt, order);
-
-            order++;
-            const perc = parseInt((totalchunk / blob.size) * 100);
-            $('.progBar').attr('value', perc);
-            $('.progCount').text(`${perc}%`);
+            await parseFileToSend(blob);
+            //ao finalizar o envio dos arquivos:
+            await uploadComplete(blob.name);
         }
-    }
 
-    async function uploadFileChunk(chunk, fileName, order) {
-        const formData = new FormData();
+        async function parseFileToSend(blob) {
+            const fileNameWithExt = blob.name;
+            const maxChunkSizeInMB = 25 //MB
+            const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
 
-        formData.append("order", order);
-        formData.append("fileName", fileName);
-        formData.append("chunk", chunk);
+            let start = 0;
+            let end = chunkInBytes;
+            let order = 0;
+            let totalchunk = 0;
 
-        console.log(chunk);
+            while (start < blob.size) {
+                const chunk = blob.slice(start, end);
+                start = end;
+                end = start + chunkInBytes;
+                totalchunk += chunk.size;
 
-        await $.ajax({
-            async: false,
-            type: "POST",
-            url: "/File/UploadChunk",
-            data: formData,
-            processData: false,
-            contentType: false,
-            timeout: 300000, // 5 minutos
-        });
-    }
+                await uploadFileChunk(chunk, fileNameWithExt, order);
 
-</script>
+                order++;
+                const perc = parseInt((totalchunk / blob.size) * 100);
+                $('.progBar').attr('value', perc);
+                $('.progCount').text(`${perc}%`);
+            }
+        }
+
+        async function uploadFileChunk(chunk, fileName, order) {
+            const formData = new FormData();
+
+            formData.append("order", order);
+            formData.append("fileName", fileName);
+            formData.append("chunk", chunk);
+
+            console.log(chunk);
+
+            await $.ajax({
+                async: false,
+                type: "POST",
+                url: "/File/UploadChunk",
+                data: formData,
+                processData: false,
+                contentType: false,
+                timeout: 300000, // 5 minutos
+            });
+        }
+
+    </script>

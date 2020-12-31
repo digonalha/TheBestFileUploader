@@ -29,10 +29,8 @@ namespace TheBestFileUploader
             {
                 options.AllowSynchronousIO = true;
             });
-            services.Configure<FormOptions>(options =>
-            {
-                options.MultipartBodyLengthLimit = 52428800;
-            });
+
+            services.AddRazorPages().AddRazorRuntimeCompilation();
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
