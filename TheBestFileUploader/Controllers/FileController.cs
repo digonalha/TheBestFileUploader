@@ -16,7 +16,13 @@ namespace TheBestFileUploader.Controllers
 
         public FileController(ILogger<FileController> logger) => _logger = logger;
 
-        public IActionResult Index() => View();
+        public IActionResult Index()
+        {
+            var listFilePath = Directory.EnumerateFiles(TEMP_PATH).Select(f => Path.GetFileName(f));
+            var fvm = new FileViewModel(listFilePath);
+
+            return View(fvm);
+        }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });

@@ -1,4 +1,6 @@
-﻿@{
+﻿@model FileViewModel;
+
+@{
     ViewData["Title"] = "Upload File";
 }
 
@@ -11,13 +13,16 @@
         visibility: collapse;
     }
 
-    .inputFile{
+    .inputFile {
         margin-bottom: 30px;
     }
 
     .info {
         height: auto;
         visibility: collapse;
+    }
+    .actionButtons {
+        float: right;
     }
 </style>
 <div class="text-center">
@@ -35,102 +40,116 @@
     <div class="row justify-content-center">
         <progress class="progBar" value="0" max="100"></progress>
     </div>
-
-    <small class="link">ver arquivos enviados?</small>
-    @*<ul class="list-group">
-            @foreach ()
-            {
-                <li class="list-group-item">Cras justo odio</li>
-            }
-        </ul>*@
+    <div class="headerFileList">
+        <i class="fal fa-computer-classic"></i>
+        <h4>Arquivos no servidor</h4>
+    </div>
+    <ul class="list-group">
+        @foreach (var file in Model.Files)
+        {
+            <li class="list-group-item">
+                <span>@file</span>
+                <div class="actionButtons">
+                    <i class="fas fa-download"></i>
+                    <i class="fas fa-trash"></i>
+                </div>
+            </li>
+        }
+    </ul>
 
 </div>
 
-    <script>
-        async function upload() {
-            const input = $('.inputFile');
-            const blob = input[0].files[0];
+<script>
+    async function upload() {
+        const input = $('.inputFile');
+        const blob = input[0].files[0];
 
-            if (!blob) {
-                return;
-            }
-
-            $('.inputFile').attr('disabled', 'disabled');
-            $('.info').attr('visibility', 'collapse');
-            $(".progBar").css({ "visibility": "visible" });
-
-            await parseFileToSend(blob);
-            //ao finalizar o envio dos arquivos:
-            await uploadComplete(blob.name);
+        if (!blob) {
+            return;
         }
 
-        async function parseFileToSend(blob) {
-            const fileNameWithExt = blob.name;
-            const maxChunkSizeInMB = 25 //MB
-            const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
+        updateInfo();
 
-            let start = 0;
-            let end = chunkInBytes;
-            let order = 0;
-            let totalchunk = 0;
+        $('.inputFile').attr('disabled', 'disabled');
+        $(".progBar").css({ "visibility": "visible" });
 
-            while (start < blob.size) {
-                const chunk = blob.slice(start, end);
-                start = end;
-                end = start + chunkInBytes;
-                totalchunk += chunk.size;
+        await parseFileToSend(blob);
+        //ao finalizar o envio dos arquivos:
+        await uploadComplete(blob.name);
+    }
 
-                await uploadFileChunk(chunk, fileNameWithExt, order);
+    async function parseFileToSend(blob) {
+        const fileNameWithExt = blob.name;
+        const maxChunkSizeInMB = 25 //MB
+        const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
 
-                order++;
-                const perc = parseInt((totalchunk / blob.size) * 100);
-                $('.progBar').attr('value', perc);
-                $('.progCount').text(`${perc}%`);
-            }
+        let start = 0;
+        let end = chunkInBytes;
+        let order = 0;
+        let totalchunk = 0;
+
+        while (start < blob.size) {
+            const chunk = blob.slice(start, end);
+            start = end;
+            end = start + chunkInBytes;
+            totalchunk += chunk.size;
+
+            await uploadFileChunk(chunk, fileNameWithExt, order);
+
+            order++;
+            const perc = parseInt((totalchunk / blob.size) * 100);
+            $('.progBar').attr('value', perc);
+            $('.progCount').text(`${perc}%`);
         }
+    }
 
-        async function uploadFileChunk(chunk, fileName, order) {
-            const formData = new FormData();
+    async function uploadFileChunk(chunk, fileName, order) {
+        const formData = new FormData();
 
-            formData.append("order", order);
-            formData.append("fileName", fileName);
-            formData.append("chunk", chunk);
+        formData.append("order", order);
+        formData.append("fileName", fileName);B
+        formData.append("chunk", chunk);
 
-            console.log(chunk);
+        console.log(chunk);
 
-            await $.ajax({
-                async: false,
-                type: "POST",
-                url: "/File/UploadChunk",
-                data: formData,
-                processData: false,
-                contentType: false,
-                timeout: 300000, // 5 minutos
-            });
-        }
+        await $.ajax({
+            async: false,
+            type: "POST",
+            url: "/File/UploadChunk",
+            data: formData,
+            processData: false,
+            contentType: false,
+            timeout: 300000, // 5 minutos
+        });
+    }
 
-        async function uploadComplete(fileName) {
+    async function uploadComplete(fileName) {
 
-            let formData = new FormData();
+        let formData = new FormData();
 
-            formData.append('fileName', fileName);
+        formData.append('fileName', fileName);
 
-            await $.ajax({
-                async: false,
-                type: "POST",
-                url: "/File/UploadComplete",
-                data: formData,
-                processData: false,
-                contentType: false,
-                timeout: 300000, // 5 minutos
-            });
-
-
+        await $.ajax({
+            async: false,
+            type: "POST",
+            url: "/File/UploadComplete",
+            data: formData,
+            processData: false,
+            contentType: false,
+            timeout: 300000, // 5 minutos
+        }).done(() => {
             $(".progBar").css({ "visibility": "collapse" });
             $('.inputFile').removeAttr('disabled');
             $('.inputFile').val('');
 
-            $(".info").css({ "visibility": "visible" });
-            $('.info').text(`Upload do arquivo "${fileName}" finalizado!`);
-        }
-    </script>
+            updateInfo(`Upload do arquivo "${fileName}" finalizado!`);
+        });
+    }
+
+    function updateInfo(msg) {
+        $(".info").css({ "visibility": msg ? "visible" : "collapse" });
+        $('.info').text(msg);
+    }
+
+
+</script>
