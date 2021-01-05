@@ -27,6 +27,20 @@ namespace TheBestFileUploader.Controllers
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 
+        [HttpDelete]
+        public IActionResult DeleteFile (string fileName)
+        {
+            try
+            {
+                System.IO.File.Delete($@"{TEMP_PATH}\{fileName}");
+                return Ok();
+            }
+            catch
+            {
+                return Error();
+            }
+        }
+
         [HttpPost]
         public IActionResult UploadChunk(string fileName, string order)
         {

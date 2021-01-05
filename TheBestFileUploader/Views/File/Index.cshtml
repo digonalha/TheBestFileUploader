@@ -93,13 +93,13 @@
     <ul class="list-group">
         @if (Model.Files.Any())
         {
-            foreach (var file in Model.Files)
+            @foreach (var file in Model.Files)
             {
                 <li class="list-group-item">
                     <span class="fileName">@file</span>
                     <div class="actionButtons">
-                        <button class="fas fa-download"></button>
-                        <button class="fas fa-trash"></button>
+                        <button class="fas fa-download" onclick="downloadFile('@file')"></button>
+                        <button class="fas fa-trash" onclick="deleteFile('@file')"></button>
                     </div>
                 </li>
             }
@@ -118,6 +118,40 @@
 <script>
     var blobSize = 0;
     var totalchunk = 0;
+
+    function getFilaAtendimento(filter) {
+
+        data = { status: filter };
+        $.ajax({
+            url: `/File/ListFiles/`,
+            data: data,
+            type: 'GET',
+            contentType: 'application/json',
+            async: true,
+        }).done(function (response) {
+            console.log(response);
+            $('.list-sacs').html(response); // refresh partial view
+        });
+    }
+
+    async function downloadFile(teste) {
+        console.log(`baixando o arquivo: ${teste}`);
+    }
+
+    async function deleteFile(fileName) {
+        const formData = new FormData();
+
+        formData.append("fileName", fileName);
+
+        await $.ajax({
+            async: false,
+            type: "DELETE",
+            url: "/File/DeleteFile",
+            data: formData,
+            processData: false,
+            contentType: false,
+        });
+    }
 
     function updateProgressBar(perc) {
         $('.progress-bar').css({ "width": perc + '%' }).attr('aria-valuenow', perc);
@@ -175,16 +209,13 @@
         formData.append("fileName", fileName);
         formData.append("chunk", chunk);
 
-        console.log(chunk);
-
         await $.ajax({
-            async: false,
+            async: true,
             type: "POST",
             url: "/File/UploadChunk",
             data: formData,
             processData: false,
             contentType: false,
-            timeout: 300000, // 5 minutos
         });
 
         totalchunk += chunk.size;
@@ -199,13 +230,12 @@
         formData.append('fileName', fileName);
 
         await $.ajax({
-            async: false,
+            async: true,
             type: "POST",
             url: "/File/UploadComplete",
             data: formData,
             processData: false,
             contentType: false,
-            timeout: 300000, // 5 minutos
         }).done(() => {
             $('.inputFile').removeAttr('disabled');
             $('.inputFile').val('');
