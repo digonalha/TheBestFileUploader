@@ -1,10 +1,14 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
 using TheBestFileUploader.Models;
+using TheBestFileUploader.Services;
 
 namespace TheBestFileUploader.Controllers
 {
@@ -18,8 +22,27 @@ namespace TheBestFileUploader.Controllers
 
         public IActionResult Index() => View();
 
-        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+
+        [HttpGet]
+        public async Task<IActionResult> Download(string fileName)
+        {
+            fileName = "2 - Tecnicas de Aprendizado.mp4";
+            if (fileName is null)
+                return NotFound();
+
+            var filePath = $@"{TEMP_PATH}{fileName}";
+
+            string contentType;
+            new FileExtensionContentTypeProvider().TryGetContentType(fileName, out contentType);
+
+
+            var stream = await new HttpClient().GetStreamAsync(filePath);
+
+            return new FileStreamResult(stream, contentType)
+            {
+                FileDownloadName = fileName,
+            };
+        }
 
         [HttpGet]
         public IActionResult FileList()
@@ -33,7 +56,7 @@ namespace TheBestFileUploader.Controllers
         }
 
         [HttpDelete]
-        public IActionResult DeleteFile(string fileName)
+        public IActionResult Delete(string fileName)
         {
             try
             {
@@ -85,7 +108,7 @@ namespace TheBestFileUploader.Controllers
                 List<string> filePaths = Directory.GetFiles(path).Where(i => !i.EndsWith(fileName)).ToList();
 
                 foreach (string item in filePaths)
-                    MergeFiles($"{TEMP_PATH}{fileName}", item); 
+                    FileService.MergeFiles($"{TEMP_PATH}{fileName}", item); 
 
                 return Ok();
             }
@@ -96,28 +119,9 @@ namespace TheBestFileUploader.Controllers
             finally { Directory.Delete(path, true); }
         }
 
-        private void MergeFiles(string mainFile, string part)
-        {
-            FileStream fs1 = null;
-            FileStream fs2 = null;
-            try
-            {
-                fs1 = System.IO.File.Open(mainFile, FileMode.Append);
-                fs2 = System.IO.File.Open(part, FileMode.Open);
-                byte[] fs2Content = new byte[fs2.Length];
-                fs2.Read(fs2Content, 0, (int)fs2.Length);
-                fs1.Write(fs2Content, 0, (int)fs2.Length);
-            }
-            catch
-            {
-                throw;
-            }
-            finally
-            {
-                fs1.Close();
-                fs2.Close();
-                System.IO.File.Delete(part);
-            }
-        }
+
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+
     }
 }

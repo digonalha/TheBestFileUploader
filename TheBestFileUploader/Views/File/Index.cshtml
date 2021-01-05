@@ -115,8 +115,19 @@
         });
     }
 
-    async function downloadFile(teste) {
-        console.log(`baixando o arquivo: ${teste}`);
+    async function downloadFile(fileName) {
+        const formData = new FormData();
+        console.log(fileName);
+        formData.append("fileName", fileName);
+
+        await $.ajax({
+            async: true,
+            type: "GET",
+            url: "/File/Download",
+            data: formData,
+            processData: false,
+            contentType: false,
+        });
     }
 
     async function deleteFile(fileName) {
@@ -126,7 +137,7 @@
         await $.ajax({
             async: false,
             type: "DELETE",
-            url: "/File/DeleteFile",
+            url: "/File/Delete",
             data: formData,
             processData: false,
             contentType: false,
