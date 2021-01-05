@@ -9,57 +9,116 @@
         margin-bottom: 30px;
     }
 
-    .progBar {
-        visibility: collapse;
-    }
-
     .inputFile {
         margin-bottom: 30px;
     }
 
-    .info {
-        height: auto;
-        visibility: collapse;
+    .progBar {
+        background-color: #f3f3f3;
+        border: 0;
+        height: 18px;
+        border-radius: 9px;
     }
+
+    .headerFileList {
+        margin-top: 30px;
+    }
+
     .actionButtons {
         float: right;
+    }
+
+    .fileName {
+        font-size: 14px;
+        color: #333;
+        margin-top: 10px;
+        text-align: center;
+    }
+
+    .fas {
+        height: 25px;
+        width: 35px;
+        border: 0;
+        box-shadow: 0 0 1px 0 rgba(0, 0, 0, 0.8);
+        border-radius: 3px;
+        background: #393e46;
+        color: #fff;
+        cursor: pointer;
+        transition: opacity 0.3s;
+        text-align: center;
+        font-size: 12px;
+    }
+
+        .fas:hover {
+            opacity: 0.8;
+        }
+
+    .fa-download {
+        background: #007BFF;
+    }
+
+    .fa-trash {
+        background: #e8505b;
+    }
+
+    .test {
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .progress {
+        height: 30px;
+    }
+
+    .lbl-progbar {
+        font-size: 20px;
     }
 </style>
 <div class="text-center">
     <div class="myHeader">
         <h3>Olá, eu sou o TheBestFileUploader!</h3>
-        <p>Selecione um arquivo e aguarde a transferência.</p>
     </div>
-
-    <p class="progressBar"></p>
-    @*@Html.TextBoxFor(model => model.Documentos, new { type = "file", multiple = "multiple" })*@
     <input class="inputFile" type="file" onchange="upload()" />
-    <div class="row justify-content-center">
-        <small class="info">...</small>
+    <div class="test">
+        <small class="info">Selecione um arquivo e aguarde a transferência.</small>
+        @*<progress class="progBar" value="0" max="100"></progress>*@
+        <div class="progress position-relative">
+            <div class="progress-bar" style="width: 0%"></div>
+            <small class="lbl-progbar justify-content-center d-flex position-absolute w-100"></small>
+        </div>
     </div>
-    <div class="row justify-content-center">
-        <progress class="progBar" value="0" max="100"></progress>
-    </div>
-    <div class="headerFileList">
-        <i class="fal fa-computer-classic"></i>
-        <h4>Arquivos no servidor</h4>
-    </div>
+    <h4 class="headerFileList">Meus arquivos</h4>
     <ul class="list-group">
-        @foreach (var file in Model.Files)
+        @if (Model.Files.Any())
+        {
+            foreach (var file in Model.Files)
+            {
+                <li class="list-group-item">
+                    <span class="fileName">@file</span>
+                    <div class="actionButtons">
+                        <button class="fas fa-download"></button>
+                        <button class="fas fa-trash"></button>
+                    </div>
+                </li>
+            }
+        }
+        else
         {
             <li class="list-group-item">
-                <span>@file</span>
-                <div class="actionButtons">
-                    <i class="fas fa-download"></i>
-                    <i class="fas fa-trash"></i>
-                </div>
+                <span class="fileName">Nenhum arquivo encontrado :(</span>
             </li>
         }
+
     </ul>
 
 </div>
 
 <script>
+    async function updateProgressBar(perc) {
+        $('.lbl-progbar').text(`${perc}%`);
+        $('.progress-bar').css({ "width": `${perc}%` });
+    }
+
     async function upload() {
         const input = $('.inputFile');
         const blob = input[0].files[0];
@@ -68,10 +127,10 @@
             return;
         }
 
-        updateInfo();
+        await updateProgressBar(0);
+        await updateInfo();
 
         $('.inputFile').attr('disabled', 'disabled');
-        $(".progBar").css({ "visibility": "visible" });
 
         await parseFileToSend(blob);
         //ao finalizar o envio dos arquivos:
@@ -83,6 +142,7 @@
         const maxChunkSizeInMB = 25 //MB
         const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
 
+        let perc = 0;
         let start = 0;
         let end = chunkInBytes;
         let order = 0;
@@ -94,12 +154,11 @@
             end = start + chunkInBytes;
             totalchunk += chunk.size;
 
+
             await uploadFileChunk(chunk, fileNameWithExt, order);
+            await updateProgressBar(parseInt((totalchunk / blob.size) * 100))
 
             order++;
-            const perc = parseInt((totalchunk / blob.size) * 100);
-            $('.progBar').attr('value', perc);
-            $('.progCount').text(`${perc}%`);
         }
     }
 
@@ -107,7 +166,7 @@
         const formData = new FormData();
 
         formData.append("order", order);
-        formData.append("fileName", fileName);B
+        formData.append("fileName", fileName);
         formData.append("chunk", chunk);
 
         console.log(chunk);
@@ -138,16 +197,15 @@
             contentType: false,
             timeout: 300000, // 5 minutos
         }).done(() => {
-            $(".progBar").css({ "visibility": "collapse" });
             $('.inputFile').removeAttr('disabled');
             $('.inputFile').val('');
 
-            updateInfo(`Upload do arquivo "${fileName}" finalizado!`);
+            updateInfo(`Transferência do arquivo "${fileName}" finalizada!`);
         });
     }
 
-    function updateInfo(msg) {
-        $(".info").css({ "visibility": msg ? "visible" : "collapse" });
+    async function updateInfo(msg) {
+        $(".info").css({ "visibility": msg ? "visible" : "hidden" });
         $('.info').text(msg);
     }
 
