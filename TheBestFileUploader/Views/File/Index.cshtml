@@ -74,16 +74,18 @@
         font-size: 20px;
     }
 </style>
+
 <div class="text-center">
     <div class="myHeader">
         <h3>Olá, eu sou o TheBestFileUploader!</h3>
     </div>
+
     <input class="inputFile" type="file" onchange="upload()" />
     <div class="test">
         <small class="info">Selecione um arquivo e aguarde a transferência.</small>
         @*<progress class="progBar" value="0" max="100"></progress>*@
         <div class="progress position-relative">
-            <div class="progress-bar" style="width: 0%"></div>
+            <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"/>
             <small class="lbl-progbar justify-content-center d-flex position-absolute w-100"></small>
         </div>
     </div>
@@ -114,9 +116,12 @@
 </div>
 
 <script>
-    async function updateProgressBar(perc) {
-        $('.lbl-progbar').text(`${perc}%`);
-        $('.progress-bar').css({ "width": `${perc}%` });
+    var blobSize = 0;
+    var totalchunk = 0;
+
+    function updateProgressBar(perc) {
+        $('.progress-bar').css({ "width": perc + '%' }).attr('aria-valuenow', perc);
+        $('.lbl-progbar').text(`${parseInt(totalchunk / 1024 ** 2)} / ${parseInt(blobSize / 1024 ** 2)} MB - ${perc}%`);
     }
 
     async function upload() {
@@ -127,8 +132,9 @@
             return;
         }
 
-        await updateProgressBar(0);
-        await updateInfo();
+        blobSize = blob.size;
+
+        updateInfo("Transferindo arquivo...");
 
         $('.inputFile').attr('disabled', 'disabled');
 
@@ -142,24 +148,24 @@
         const maxChunkSizeInMB = 25 //MB
         const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
 
-        let perc = 0;
         let start = 0;
         let end = chunkInBytes;
         let order = 0;
-        let totalchunk = 0;
+        totalchunk = 0;
 
         while (start < blob.size) {
             const chunk = blob.slice(start, end);
             start = end;
             end = start + chunkInBytes;
-            totalchunk += chunk.size;
 
+            await uploadFileChunk(chunk, fileNameWithExt, order);            
 
-            await uploadFileChunk(chunk, fileNameWithExt, order);
-            await updateProgressBar(parseInt((totalchunk / blob.size) * 100))
 
             order++;
         }
+
+
+        updateInfo("Falta pouco...");
     }
 
     async function uploadFileChunk(chunk, fileName, order) {
@@ -180,6 +186,10 @@
             contentType: false,
             timeout: 300000, // 5 minutos
         });
+
+        totalchunk += chunk.size;
+
+        updateProgressBar(parseInt((totalchunk / blobSize) * 100));
     }
 
     async function uploadComplete(fileName) {
@@ -204,7 +214,7 @@
         });
     }
 
-    async function updateInfo(msg) {
+    function updateInfo(msg) {
         $(".info").css({ "visibility": msg ? "visible" : "hidden" });
         $('.info').text(msg);
     }
