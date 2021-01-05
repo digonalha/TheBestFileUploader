@@ -1,0 +1,25 @@
+﻿@model FileViewModel;
+
+<h4 class="headerFileList">Meus arquivos</h4>
+<ul class="list-group">
+    @if (Model.Files.Any())
+    {
+        @foreach (var file in Model.Files)
+        {
+            <li class="list-group-item">
+                <span class="fileName">@file</span>
+                <div class="actionButtons">
+                    <button class="fas fa-download" onclick="downloadFile('@file')"></button>
+                    <button class="fas fa-trash" onclick="deleteFile('@file')"></button>
+                </div>
+            </li>
+        }
+    }
+    else
+    {
+        <li class="list-group-item">
+            <span class="fileName">Nenhum arquivo encontrado :(</span>
+        </li>
+    }
+
+</ul>

@@ -1,6 +1,4 @@
-﻿@model FileViewModel;
-
-@{
+﻿@{
     ViewData["Title"] = "Upload File";
 }
 
@@ -49,9 +47,9 @@
         font-size: 12px;
     }
 
-        .fas:hover {
-            opacity: 0.8;
-        }
+    .fas:hover {
+        opacity: 0.8;
+    }
 
     .fa-download {
         background: #007BFF;
@@ -83,54 +81,37 @@
     <input class="inputFile" type="file" onchange="upload()" />
     <div class="test">
         <small class="info">Selecione um arquivo e aguarde a transferência.</small>
-        @*<progress class="progBar" value="0" max="100"></progress>*@
         <div class="progress position-relative">
-            <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"/>
+            <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" />
             <small class="lbl-progbar justify-content-center d-flex position-absolute w-100"></small>
         </div>
     </div>
-    <h4 class="headerFileList">Meus arquivos</h4>
-    <ul class="list-group">
-        @if (Model.Files.Any())
-        {
-            @foreach (var file in Model.Files)
-            {
-                <li class="list-group-item">
-                    <span class="fileName">@file</span>
-                    <div class="actionButtons">
-                        <button class="fas fa-download" onclick="downloadFile('@file')"></button>
-                        <button class="fas fa-trash" onclick="deleteFile('@file')"></button>
-                    </div>
-                </li>
-            }
-        }
-        else
-        {
-            <li class="list-group-item">
-                <span class="fileName">Nenhum arquivo encontrado :(</span>
-            </li>
-        }
-
-    </ul>
-
+    <div class="list-files" />
 </div>
 
 <script>
+    $('document').ready(async () => { await listFiles() });
+
     var blobSize = 0;
     var totalchunk = 0;
 
-    function getFilaAtendimento(filter) {
+    function updateInfo(msg) {
+        $(".info").css({ "visibility": msg ? "visible" : "hidden" });
+        $('.info').text(msg);
+    }
 
-        data = { status: filter };
+    function updateProgressBar(perc) {
+        $('.progress-bar').css({ "width": perc + '%' }).attr('aria-valuenow', perc);
+        $('.lbl-progbar').text(`${parseInt(totalchunk / 1024 ** 2)} / ${parseInt(blobSize / 1024 ** 2)} MB - ${perc}%`);
+    }
+
+    async function listFiles() {
         $.ajax({
-            url: `/File/ListFiles/`,
-            data: data,
-            type: 'GET',
-            contentType: 'application/json',
             async: true,
-        }).done(function (response) {
-            console.log(response);
-            $('.list-sacs').html(response); // refresh partial view
+            url: `/File/FileList/`,
+            type: 'GET',
+        }).done((response) => {
+            $('.list-files').html(response);
         });
     }
 
@@ -140,7 +121,6 @@
 
     async function deleteFile(fileName) {
         const formData = new FormData();
-
         formData.append("fileName", fileName);
 
         await $.ajax({
@@ -150,17 +130,13 @@
             data: formData,
             processData: false,
             contentType: false,
-        });
-    }
-
-    function updateProgressBar(perc) {
-        $('.progress-bar').css({ "width": perc + '%' }).attr('aria-valuenow', perc);
-        $('.lbl-progbar').text(`${parseInt(totalchunk / 1024 ** 2)} / ${parseInt(blobSize / 1024 ** 2)} MB - ${perc}%`);
+        }).done(await listFiles());
     }
 
     async function upload() {
         const input = $('.inputFile');
         const blob = input[0].files[0];
+        const folderUuid = '@(Guid.NewGuid())';
 
         if (!blob) {
             return;
@@ -172,12 +148,12 @@
 
         $('.inputFile').attr('disabled', 'disabled');
 
-        await parseFileToSend(blob);
+        await parseFileToSend(folderUuid, blob).catch(e => { clearInputFile(); updateInfo(`Ocorreu um erro durante a transferência. Tente novamente mais tarde.`) });
         //ao finalizar o envio dos arquivos:
-        await uploadComplete(blob.name);
+        await uploadComplete(folderUuid, blob.name).catch(e => { clearInputFile(); updateInfo(`Não foi possivel processar o arquivo enviado. Tente novamente mais tarde.`) });
     }
 
-    async function parseFileToSend(blob) {
+    async function parseFileToSend(folderUuid, blob) {
         const fileNameWithExt = blob.name;
         const maxChunkSizeInMB = 25 //MB
         const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
@@ -192,22 +168,21 @@
             start = end;
             end = start + chunkInBytes;
 
-            await uploadFileChunk(chunk, fileNameWithExt, order);            
-
+            await uploadFileChunk(chunk, folderUuid, fileNameWithExt, order);
 
             order++;
         }
 
-
         updateInfo("Falta pouco...");
     }
 
-    async function uploadFileChunk(chunk, fileName, order) {
+    async function uploadFileChunk(chunk, folderUuid, fileName, order) {
         const formData = new FormData();
 
-        formData.append("order", order);
-        formData.append("fileName", fileName);
         formData.append("chunk", chunk);
+        formData.append("folderUuid", folderUuid);
+        formData.append("fileName", fileName);
+        formData.append("order", order);
 
         await $.ajax({
             async: true,
@@ -216,17 +191,17 @@
             data: formData,
             processData: false,
             contentType: false,
+        }).done(() => {
+            totalchunk += chunk.size;
+            updateProgressBar(parseInt((totalchunk / blobSize) * 100));
         });
-
-        totalchunk += chunk.size;
-
-        updateProgressBar(parseInt((totalchunk / blobSize) * 100));
     }
 
-    async function uploadComplete(fileName) {
+    async function uploadComplete(folderUuid, fileName) {
 
         let formData = new FormData();
 
+        formData.append('folderUuid', folderUuid);
         formData.append('fileName', fileName);
 
         await $.ajax({
@@ -236,18 +211,15 @@
             data: formData,
             processData: false,
             contentType: false,
-        }).done(() => {
-            $('.inputFile').removeAttr('disabled');
-            $('.inputFile').val('');
-
+        }).done(async () => {
+            clearInputFile();
             updateInfo(`Transferência do arquivo "${fileName}" finalizada!`);
+            await listFiles();
         });
     }
 
-    function updateInfo(msg) {
-        $(".info").css({ "visibility": msg ? "visible" : "hidden" });
-        $('.info').text(msg);
+    function clearInputFile() {
+        $('.inputFile').removeAttr('disabled');
+        $('.inputFile').val('');
     }
-
-
 </script>

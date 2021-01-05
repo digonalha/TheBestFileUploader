@@ -16,19 +16,24 @@ namespace TheBestFileUploader.Controllers
 
         public FileController(ILogger<FileController> logger) => _logger = logger;
 
-        public IActionResult Index()
-        {
-            var listFilePath = Directory.EnumerateFiles(TEMP_PATH).Select(f => Path.GetFileName(f));
-            var fvm = new FileViewModel(listFilePath);
-
-            return View(fvm);
-        }
+        public IActionResult Index() => View();
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 
+        [HttpGet]
+        public IActionResult FileList()
+        {
+            if (!Directory.Exists(TEMP_PATH)) Directory.CreateDirectory(TEMP_PATH);
+
+            var listFilePath = Directory.EnumerateFiles(TEMP_PATH).Select(f => Path.GetFileName(f));
+            var fvm = new FileViewModel(listFilePath);
+
+            return PartialView("_FileList", fvm);
+        }
+
         [HttpDelete]
-        public IActionResult DeleteFile (string fileName)
+        public IActionResult DeleteFile(string fileName)
         {
             try
             {
@@ -37,22 +42,20 @@ namespace TheBestFileUploader.Controllers
             }
             catch
             {
-                return Error();
+                return StatusCode(500);
             }
         }
 
         [HttpPost]
-        public IActionResult UploadChunk(string fileName, string order)
+        public IActionResult UploadChunk(string folderUuid, string order)
         {
+            var path = $@"{TEMP_PATH}{folderUuid}\";
+
             try
             {
-                order = order.PadLeft(5, '0');
-
-                var path = $@"{TEMP_PATH}{Path.GetFileNameWithoutExtension(fileName)}\";
-
                 if (!Directory.Exists(path)) Directory.CreateDirectory(path);
 
-                using (var fs = new FileStream(Path.Combine(path, $"{order}.PART"), FileMode.Create)) //System.IO.File.Create($"{path}\\{order}.PART"))
+                using (var fs = new FileStream(Path.Combine(path, $"{order.PadLeft(5, '0')}.PART"), FileMode.Create)) //System.IO.File.Create($"{path}\\{order}.PART"))
                 {
                     var input = Request.Form.Files["chunk"];
 
@@ -60,37 +63,37 @@ namespace TheBestFileUploader.Controllers
                     {
                         input.CopyTo(ms);
                         var chunk = ms.ToArray();
-                        fs.Write(chunk, 0, chunk.Length); 
-                    }                    
+                        fs.Write(chunk, 0, chunk.Length);
+                    }
                 }
 
                 return Ok();
             }
             catch
             {
-                return Error();
+                Directory.Delete(path, true);
+                return StatusCode(500);
             }
         }
 
         [HttpPost]
-        public IActionResult UploadComplete(string fileName)
+        public IActionResult UploadComplete(string folderUuid, string fileName)
         {
+            var path = $@"{TEMP_PATH}{folderUuid}\";
             try
             {
-                var path = $@"{TEMP_PATH}{Path.GetFileNameWithoutExtension(fileName)}\";
                 List<string> filePaths = Directory.GetFiles(path).Where(i => !i.EndsWith(fileName)).ToList();
 
                 foreach (string item in filePaths)
-                    MergeFiles($"{TEMP_PATH}{fileName}", item);
-
-                Directory.Delete(path, true);
+                    MergeFiles($"{TEMP_PATH}{fileName}", item); 
 
                 return Ok();
             }
             catch
             {
-                throw;
+                return StatusCode(500);
             }
+            finally { Directory.Delete(path, true); }
         }
 
         private void MergeFiles(string mainFile, string part)
