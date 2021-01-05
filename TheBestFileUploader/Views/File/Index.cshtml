@@ -120,14 +120,31 @@
         console.log(fileName);
         formData.append("fileName", fileName);
 
-        await $.ajax({
-            async: true,
-            type: "GET",
-            url: "/File/Download",
-            data: formData,
-            processData: false,
-            contentType: false,
-        });
+        //download só é possível ser feito utilizando xhr direto, ajax da erro. 
+        //trabalhar em cima desse código aq, aparentemente ta funcionando tudo ok!
+
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "File/Download", true);
+        xhr.responseType = "blob";
+        xhr.onload = function (e) {
+            if (this.status == 200) {
+                var blob = this.response;
+
+                var filename = "";
+                var disposition = xhr.getResponseHeader('Content-Disposition');
+                if (disposition && disposition.indexOf('attachment') !== -1) {
+                    var filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+                    var matches = filenameRegex.exec(disposition);
+                    if (matches != null && matches[1]) filename = matches[1].replace(/['"]/g, '');
+                }
+
+                var a = document.createElement('a');
+                a.href = window.URL.createObjectURL(blob);
+                a.download = filename;
+                a.dispatchEvent(new MouseEvent('click'));
+            }
+        }
+        xhr.send();
     }
 
     async function deleteFile(fileName) {

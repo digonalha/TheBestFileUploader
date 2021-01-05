@@ -24,11 +24,11 @@ namespace TheBestFileUploader.Controllers
 
 
         [HttpGet]
-        public async Task<IActionResult> Download(string fileName)
+        public FileResult Download(string fileName)
         {
-            fileName = "2 - Tecnicas de Aprendizado.mp4";
-            if (fileName is null)
-                return NotFound();
+            fileName = "The.Stand.2020.S01E01.The.End.1080p.WEBMux.ITA.ENG.DD5.1.x264-BlackBit.mkv";
+            //if (fileName is null)
+            //    return NotFound();
 
             var filePath = $@"{TEMP_PATH}{fileName}";
 
@@ -36,12 +36,23 @@ namespace TheBestFileUploader.Controllers
             new FileExtensionContentTypeProvider().TryGetContentType(fileName, out contentType);
 
 
-            var stream = await new HttpClient().GetStreamAsync(filePath);
+            var fs = new FileStream(filePath, FileMode.Open); // convert it to a stream
 
-            return new FileStreamResult(stream, contentType)
-            {
-                FileDownloadName = fileName,
-            };
+            // Return the file. A byte array can also be used instead of a stream
+            return File(fs, "application/octet-stream", fileName);
+
+
+
+            //string contentType;
+            //new FileExtensionContentTypeProvider().TryGetContentType(fileName, out contentType);
+
+
+            //var stream = await new HttpClient().GetStreamAsync(filePath);
+
+            //return new FileStreamResult(stream, contentType)
+            //{
+            //    FileDownloadName = fileName,
+            //};
         }
 
         [HttpGet]
