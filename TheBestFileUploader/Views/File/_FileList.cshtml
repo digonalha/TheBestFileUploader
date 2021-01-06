@@ -1,16 +1,59 @@
-﻿@model FileViewModel;
+﻿@model TheBestFileUploader.Models.ViewModel.FileViewModel;
+
+<style>
+    .actionButtons {
+        float: right;
+    }
+
+    .fileName {
+        font-size: 14px;
+        color: #333;
+        margin-top: 10px;
+        text-align: center;
+    }
+
+    .btn {
+        height: 25px;
+        width: 35px;
+        border: 0;
+        box-shadow: 0 0 1px 0 rgba(0, 0, 0, 0.8);
+        border-radius: 3px;
+        background: #393e46;
+        color: #fff;
+        cursor: pointer;
+        transition: opacity 0.3s;
+        text-align: center;
+        font-size: 10px;
+    }
+
+    .btn:hover {
+        opacity: 0.8;
+    }
+
+    .btn-download {
+        background: #007BFF;
+    }
+
+    .btn-trash {
+        background: #e8505b;
+    }
+
+    .fas {
+        margin: auto;
+    }
+</style>
 
 <h4 class="headerFileList">Meus arquivos</h4>
 <ul class="list-group">
-    @if (Model.Files.Any())
+    @if (Model.FileList.Any())
     {
-        @foreach (var file in Model.Files)
+        @foreach (var file in Model.FileList)
         {
             <li class="list-group-item">
-                <span class="fileName">@file</span>
-                <div class="actionButtons">
-                    <button class="fas fa-download" onclick="downloadFile('@file')"></button>
-                    <button class="fas fa-trash" onclick="deleteFile('@file')"></button>
+                <span class="fileName">@file.Name</span>
+                <div class="actionButtons ab-@(file.Ide)">
+                    <button id="btn-download-@(file.Ide)" class="btn btn-download" onclick="downloadFile('@file.Ide', '@file.Name')"><i id="idownload-@(file.Ide)" class="fas fa-download"></i></button>
+                    <button id="btn-trash-@(file.Ide)" class="btn btn-trash" onclick="deleteFile('@file.Ide', '@file.Name')"><i id="itrash-@(file.Ide)" class="fas fa-trash"></i></button>
                 </div>
             </li>
         }
@@ -23,3 +66,76 @@
     }
 
 </ul>
+
+<script>
+    async function downloadFile(ide, name) {
+        await disableActionButtons(ide, 'download');
+
+        data = { fileName: name };
+
+        //download só é possível ser feito utilizando xhr direto, ajax da erro.
+        //trabalhar em cima desse código aq, aparentemente ta funcionando tudo ok!
+
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", `File/Download?fileName=${name}`, true);
+        xhr.responseType = "blob";
+
+        //ao finalizar o request, caso haja sucesso, vai iniciar o download do arquivo.
+        xhr.onload = async function (e) {
+            if (this.status == 200) {
+                var blob = this.response;
+
+                var filename = "";
+                var disposition = xhr.getResponseHeader('Content-Disposition');
+                if (disposition && disposition.indexOf('attachment') !== -1) {
+                    var filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+                    var matches = filenameRegex.exec(disposition);
+                    if (matches != null && matches[1]) filename = matches[1].replace(/['"]/g, '');
+                }
+
+                var a = document.createElement('a');
+                a.href = window.URL.createObjectURL(blob);
+                a.download = filename;
+                a.dispatchEvent(new MouseEvent('click'));
+
+               await enableActionButtons(ide, 'download');
+            }
+        }
+
+        xhr.send(data);
+    }
+
+    async function deleteFile(ide, name) {
+        await disableActionButtons(ide, "trash");
+
+        const formData = new FormData();
+        formData.append("fileName", name);
+
+        await $.ajax({
+            async: true,
+            type: "DELETE",
+            url: "/File/Delete",
+            data: formData,
+            processData: false,
+            contentType: false,
+        }).done(async () =>
+        {
+            await listFiles();
+        });
+    }
+
+    async function enableActionButtons(ide, iconName) {
+        $(`#btn-download-${ide}`).prop('disabled', false);
+        $(`#btn-trash-${ide}`).prop('disabled', false);
+
+
+        $(`#i${iconName}-${ide}`).attr('class', `fas fa-${iconName}`);
+    }
+
+    async function disableActionButtons(ide, iconName) {
+        $(`#btn-download-${ide}`).prop('disabled', true);
+        $(`#btn-trash-${ide}`).prop('disabled', true);
+
+        $(`#i${iconName}-${ide}`).attr('class', 'fas fa-circle-notch fa-spin');
+    }
+</script>

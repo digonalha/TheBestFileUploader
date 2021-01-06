@@ -22,48 +22,6 @@
         margin-top: 30px;
     }
 
-    .actionButtons {
-        float: right;
-    }
-
-    .fileName {
-        font-size: 14px;
-        color: #333;
-        margin-top: 10px;
-        text-align: center;
-    }
-
-    .fas {
-        height: 25px;
-        width: 35px;
-        border: 0;
-        box-shadow: 0 0 1px 0 rgba(0, 0, 0, 0.8);
-        border-radius: 3px;
-        background: #393e46;
-        color: #fff;
-        cursor: pointer;
-        transition: opacity 0.3s;
-        text-align: center;
-        font-size: 12px;
-    }
-
-    .fas:hover {
-        opacity: 0.8;
-    }
-
-    .fa-download {
-        background: #007BFF;
-    }
-
-    .fa-trash {
-        background: #e8505b;
-    }
-
-    .test {
-        margin-left: auto;
-        margin-right: auto;
-    }
-
     .progress {
         height: 30px;
     }
@@ -90,20 +48,10 @@
 </div>
 
 <script>
-    $('document').ready(async () => { await listFiles() });
-
     var blobSize = 0;
     var totalchunk = 0;
 
-    function updateInfo(msg) {
-        $(".info").css({ "visibility": msg ? "visible" : "hidden" });
-        $('.info').text(msg);
-    }
-
-    function updateProgressBar(perc) {
-        $('.progress-bar').css({ "width": perc + '%' }).attr('aria-valuenow', perc);
-        $('.lbl-progbar').text(`${parseInt(totalchunk / 1024 ** 2)} / ${parseInt(blobSize / 1024 ** 2)} MB - ${perc}%`);
-    }
+    $('document').ready(async () => { await listFiles() });
 
     async function listFiles() {
         $.ajax({
@@ -115,50 +63,14 @@
         });
     }
 
-    async function downloadFile(fileName) {
-        const formData = new FormData();
-        console.log(fileName);
-        formData.append("fileName", fileName);
-
-        //download só é possível ser feito utilizando xhr direto, ajax da erro. 
-        //trabalhar em cima desse código aq, aparentemente ta funcionando tudo ok!
-
-        var xhr = new XMLHttpRequest();
-        xhr.open("GET", "File/Download", true);
-        xhr.responseType = "blob";
-        xhr.onload = function (e) {
-            if (this.status == 200) {
-                var blob = this.response;
-
-                var filename = "";
-                var disposition = xhr.getResponseHeader('Content-Disposition');
-                if (disposition && disposition.indexOf('attachment') !== -1) {
-                    var filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-                    var matches = filenameRegex.exec(disposition);
-                    if (matches != null && matches[1]) filename = matches[1].replace(/['"]/g, '');
-                }
-
-                var a = document.createElement('a');
-                a.href = window.URL.createObjectURL(blob);
-                a.download = filename;
-                a.dispatchEvent(new MouseEvent('click'));
-            }
-        }
-        xhr.send();
+    function updateInfo(msg) {
+        $(".info").css({ "visibility": msg ? "visible" : "hidden" });
+        $('.info').text(msg);
     }
 
-    async function deleteFile(fileName) {
-        const formData = new FormData();
-        formData.append("fileName", fileName);
-
-        await $.ajax({
-            async: false,
-            type: "DELETE",
-            url: "/File/Delete",
-            data: formData,
-            processData: false,
-            contentType: false,
-        }).done(await listFiles());
+    function updateProgressBar(perc) {
+        $('.progress-bar').css({ "width": perc + '%' }).attr('aria-valuenow', perc);
+        $('.lbl-progbar').text(`${parseInt(totalchunk / 1024 ** 2)} / ${parseInt(blobSize / 1024 ** 2)} MB - ${perc}%`);
     }
 
     async function upload() {
@@ -215,7 +127,7 @@
         await $.ajax({
             async: true,
             type: "POST",
-            url: "/File/UploadChunk",
+            url: "/File/Upload",
             data: formData,
             processData: false,
             contentType: false,
