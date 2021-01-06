@@ -2,34 +2,7 @@
     ViewData["Title"] = "Upload File";
 }
 
-<style>
-    .myHeader {
-        margin-bottom: 30px;
-    }
-
-    .inputFile {
-        margin-bottom: 30px;
-    }
-
-    .progBar {
-        background-color: #f3f3f3;
-        border: 0;
-        height: 18px;
-        border-radius: 9px;
-    }
-
-    .headerFileList {
-        margin-top: 30px;
-    }
-
-    .progress {
-        height: 30px;
-    }
-
-    .lbl-progbar {
-        font-size: 20px;
-    }
-</style>
+<link rel="stylesheet" href="~/css/file.css" />
 
 <div class="text-center">
     <div class="myHeader">
@@ -37,129 +10,15 @@
     </div>
 
     <input class="inputFile" type="file" onchange="upload()" />
-    <div class="test">
+    <div>
         <small class="info">Selecione um arquivo e aguarde a transferência.</small>
         <div class="progress position-relative">
-            <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" />
+            <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
             <small class="lbl-progbar justify-content-center d-flex position-absolute w-100"></small>
         </div>
     </div>
-    <div class="list-files" />
+    <div class="list-files"></div>
 </div>
 
-<script>
-    var blobSize = 0;
-    var totalchunk = 0;
+<script src="~/js/FileHelper.js"></script>
 
-    $('document').ready(async () => { await listFiles() });
-
-    async function listFiles() {
-        $.ajax({
-            async: true,
-            url: `/File/FileList/`,
-            type: 'GET',
-        }).done((response) => {
-            $('.list-files').html(response);
-        });
-    }
-
-    function updateInfo(msg) {
-        $(".info").css({ "visibility": msg ? "visible" : "hidden" });
-        $('.info').text(msg);
-    }
-
-    function updateProgressBar(perc) {
-        $('.progress-bar').css({ "width": perc + '%' }).attr('aria-valuenow', perc);
-        $('.lbl-progbar').text(`${parseInt(totalchunk / 1024 ** 2)} / ${parseInt(blobSize / 1024 ** 2)} MB - ${perc}%`);
-    }
-
-    async function upload() {
-        const input = $('.inputFile');
-        const blob = input[0].files[0];
-        const folderUuid = '@(Guid.NewGuid())';
-
-        if (!blob) {
-            return;
-        }
-
-        blobSize = blob.size;
-
-        updateInfo("Transferindo arquivo...");
-
-        $('.inputFile').attr('disabled', 'disabled');
-
-        await parseFileToSend(folderUuid, blob).catch(e => { clearInputFile(); updateInfo(`Ocorreu um erro durante a transferência. Tente novamente mais tarde.`) });
-        //ao finalizar o envio dos arquivos:
-        await uploadComplete(folderUuid, blob.name).catch(e => { clearInputFile(); updateInfo(`Não foi possivel processar o arquivo enviado. Tente novamente mais tarde.`) });
-    }
-
-    async function parseFileToSend(folderUuid, blob) {
-        const fileNameWithExt = blob.name;
-        const maxChunkSizeInMB = 25 //MB
-        const chunkInBytes = 1024 ** 2 * maxChunkSizeInMB;
-
-        let start = 0;
-        let end = chunkInBytes;
-        let order = 0;
-        totalchunk = 0;
-
-        while (start < blob.size) {
-            const chunk = blob.slice(start, end);
-            start = end;
-            end = start + chunkInBytes;
-
-            await uploadFileChunk(chunk, folderUuid, fileNameWithExt, order);
-
-            order++;
-        }
-
-        updateInfo("Falta pouco...");
-    }
-
-    async function uploadFileChunk(chunk, folderUuid, fileName, order) {
-        const formData = new FormData();
-
-        formData.append("chunk", chunk);
-        formData.append("folderUuid", folderUuid);
-        formData.append("fileName", fileName);
-        formData.append("order", order);
-
-        await $.ajax({
-            async: true,
-            type: "POST",
-            url: "/File/Upload",
-            data: formData,
-            processData: false,
-            contentType: false,
-        }).done(() => {
-            totalchunk += chunk.size;
-            updateProgressBar(parseInt((totalchunk / blobSize) * 100));
-        });
-    }
-
-    async function uploadComplete(folderUuid, fileName) {
-
-        let formData = new FormData();
-
-        formData.append('folderUuid', folderUuid);
-        formData.append('fileName', fileName);
-
-        await $.ajax({
-            async: true,
-            type: "POST",
-            url: "/File/UploadComplete",
-            data: formData,
-            processData: false,
-            contentType: false,
-        }).done(async () => {
-            clearInputFile();
-            updateInfo(`Transferência do arquivo "${fileName}" finalizada!`);
-            await listFiles();
-        });
-    }
-
-    function clearInputFile() {
-        $('.inputFile').removeAttr('disabled');
-        $('.inputFile').val('');
-    }
-</script>
