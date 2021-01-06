@@ -69,7 +69,7 @@
 
 <script>
     async function downloadFile(ide, name) {
-        await disableActionButtons(ide, 'download');
+        await toggleActionButtons(ide, 'download', false);
 
         data = { fileName: name };
 
@@ -98,7 +98,7 @@
                 a.download = filename;
                 a.dispatchEvent(new MouseEvent('click'));
 
-               await enableActionButtons(ide, 'download');
+                await toggleActionButtons(ide, 'download', true);
             }
         }
 
@@ -106,7 +106,7 @@
     }
 
     async function deleteFile(ide, name) {
-        await disableActionButtons(ide, "trash");
+        await toggleActionButtons(ide, "trash", false);
 
         const formData = new FormData();
         formData.append("fileName", name);
@@ -124,18 +124,10 @@
         });
     }
 
-    async function enableActionButtons(ide, iconName) {
-        $(`#btn-download-${ide}`).prop('disabled', false);
-        $(`#btn-trash-${ide}`).prop('disabled', false);
+    async function toggleActionButtons(ide, iconName, enable) {
+        $(`#btn-download-${ide}`).prop('disabled', !enable);
+        $(`#btn-trash-${ide}`).prop('disabled', !enable);
 
-
-        $(`#i${iconName}-${ide}`).attr('class', `fas fa-${iconName}`);
-    }
-
-    async function disableActionButtons(ide, iconName) {
-        $(`#btn-download-${ide}`).prop('disabled', true);
-        $(`#btn-trash-${ide}`).prop('disabled', true);
-
-        $(`#i${iconName}-${ide}`).attr('class', 'fas fa-circle-notch fa-spin');
+        $(`#i${iconName}-${ide}`).attr('class', enable ? `fas fa-${iconName}` : 'fas fa-circle-notch fa-spin');
     }
 </script>
