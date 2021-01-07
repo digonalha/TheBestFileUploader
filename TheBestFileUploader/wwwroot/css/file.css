@@ -31,10 +31,11 @@
 }
 
 .fileName {
-    font-size: 14px;
+    float: left;
+    font-size: 12px;
+    font-weight: bold;
     color: #333;
-    margin-top: 10px;
-    text-align: center;
+    margin-left: 5px;
 }
 
 .btn {
@@ -55,7 +56,7 @@
         opacity: 0.8;
     }
 
-.btn-download {
+.btn-play {
     background: #007BFF;
 }
 
@@ -65,4 +66,10 @@
 
 .fas {
     margin: auto;
+}
+
+video {
+    margin-top: 30px;
+    margin-left: auto;
+    margin-right: auto;
 }

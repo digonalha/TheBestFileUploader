@@ -7,11 +7,18 @@
         @foreach (var file in Model.FileList)
         {
             <li class="list-group-item">
-                <span class="fileName">@file.Name</span>
+                <div class="fileName">
+                    <span>@file.Name</span>
+                </div>
                 <div class="actionButtons ab-@(file.Ide)">
+                    @if (file.IsVideo())
+                    {
+                        <button id="btn-play-@(file.Ide)" class="btn btn-play" onclick="playFile('@file.Ide', '@file.Name', '@file.GetContentType()')"><i id="iplay-@(file.Ide)" class="fas fa-play"></i></button>
+                    }
                     <button id="btn-download-@(file.Ide)" class="btn btn-download" onclick="downloadFile('@file.Ide', '@file.Name')"><i id="idownload-@(file.Ide)" class="fas fa-download"></i></button>
                     <button id="btn-trash-@(file.Ide)" class="btn btn-trash" onclick="deleteFile('@file.Ide', '@file.Name')"><i id="itrash-@(file.Ide)" class="fas fa-trash"></i></button>
                 </div>
+                <div class="vp videoPlayer-@(file.Ide)"></div>
             </li>
         }
     }

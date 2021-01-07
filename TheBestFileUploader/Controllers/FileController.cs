@@ -10,13 +10,18 @@ namespace TheBestFileUploader.Controllers
     public class FileController : Controller
     {
         private readonly ILogger<FileController> _logger;
+        private readonly IFileService _fileService;
 
-        public FileController(ILogger<FileController> logger) => _logger = logger;
+        public FileController(ILogger<FileController> logger, IFileService fileService) 
+        { 
+            _logger = logger;
+            _fileService = fileService;
+        } 
 
         public IActionResult Index() => View();
 
         [HttpGet]
-        public IActionResult FileList() => base.PartialView("_FileList", new FileViewModel { FileList = FileService.GetFileList() });
+        public IActionResult FileList() => base.PartialView("_FileList", new FileViewModel { FileList = _fileService.GetFileList() });
 
         [HttpPost]
         public IActionResult Upload(string folderUuid, string order)
@@ -25,10 +30,10 @@ namespace TheBestFileUploader.Controllers
             {
                 var input = Request.Form.Files["chunk"];
 
-                if (input is null)
+                if (input is null || string.IsNullOrWhiteSpace(folderUuid) || string.IsNullOrWhiteSpace(order))
                     return BadRequest();
 
-                FileService.UploadChunk(input, folderUuid, order);
+                _fileService.UploadChunk(input, folderUuid, order);
 
                 return Ok();
             }
@@ -47,7 +52,7 @@ namespace TheBestFileUploader.Controllers
                 if (string.IsNullOrWhiteSpace(folderUuid) || string.IsNullOrWhiteSpace(fileName))
                     return BadRequest();
 
-                FileService.UploadComplete(folderUuid, fileName);
+                _fileService.UploadComplete(folderUuid, fileName);
 
                 return Ok();
             }
@@ -65,7 +70,7 @@ namespace TheBestFileUploader.Controllers
                 if (string.IsNullOrWhiteSpace(fileName))
                     return BadRequest();
 
-                return File(FileService.Download(fileName), "application/octet-stream", fileName);
+                return File(_fileService.Download(fileName), "application/octet-stream", fileName);
             }
             catch
             {
@@ -79,13 +84,24 @@ namespace TheBestFileUploader.Controllers
         {
             try
             {
-                FileService.DeleteFile(fileName);
+                if (string.IsNullOrWhiteSpace(fileName))
+                    return BadRequest();
+
+                _fileService.DeleteFile(fileName);
                 return Ok();
             }
             catch
             {
                 return StatusCode(500);
             }
+        }
+
+        [HttpGet]
+        public FileResult Stream([FromQuery] string fileName)
+        {
+            //aqui é necessário validar se o usuário tem acesso ao video em questão. verificar também se tem acesso ao caminho.
+
+            return PhysicalFile(_fileService.GetFilePath(fileName), "application/octet-stream", enableRangeProcessing: true);
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

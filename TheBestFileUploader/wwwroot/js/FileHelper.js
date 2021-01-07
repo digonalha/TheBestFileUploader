@@ -175,3 +175,13 @@ async function toggleActionButtons(ide, iconName, enable) {
     $(`#i${iconName}-${ide}`).attr('class', enable ? `fas fa-${iconName}` : 'fas fa-circle-notch fa-spin');
 }
 
+function playFile(fileUuid, fileName, contentType) {
+    $('.vp').html('');
+
+    $(`.videoPlayer-${fileUuid}`).html(`
+            <video width="350" controls="controls">
+                <source src="File/Stream?fileName=${fileName}" type="${contentType}" />
+                Não foi possível carregar o video. Verifique se o seu browser tem suporte.
+            </video>`);
+}
+

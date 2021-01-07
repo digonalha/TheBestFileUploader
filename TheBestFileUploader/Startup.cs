@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using TheBestFileUploader.Services;
 
 namespace TheBestFileUploader
 {
@@ -25,6 +26,7 @@ namespace TheBestFileUploader
             });
 
             services.AddRazorPages().AddRazorRuntimeCompilation();
+            services.AddTransient<IFileService, FileService>();
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.

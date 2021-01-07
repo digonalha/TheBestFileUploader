@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,11 +7,18 @@ using TheBestFileUploader.Models;
 
 namespace TheBestFileUploader.Services
 {
-    public class FileService
+    public class FileService : IFileService
     {
-        const string TEMP_PATH = @"D:\repos\TheBestFileUploader\TheBestFileUploader\temp\";
+        readonly IWebHostEnvironment _appEnvironment;
+        string TEMP_PATH;
 
-        internal static List<UploadedFile> GetFileList()
+        public FileService(IWebHostEnvironment appEnvironment)
+        {
+            _appEnvironment = appEnvironment;
+            TEMP_PATH = Path.Combine(_appEnvironment.WebRootPath, @"content\\");
+        }
+
+        public List<UploadedFile> GetFileList()
         {
             if (!Directory.Exists(TEMP_PATH)) Directory.CreateDirectory(TEMP_PATH);
 
@@ -23,39 +31,14 @@ namespace TheBestFileUploader.Services
             return listUploadedFile;
         }
 
-        internal static FileStream Download(string file)
+        public FileStream Download(string file)
         {
             var filePath = $@"{TEMP_PATH}{file}";
             return new FileStream(filePath, FileMode.Open);
         }
-        internal static void DeleteFile(string fileName) => File.Delete($@"{TEMP_PATH}\{fileName}");
+        public void DeleteFile(string fileName) => File.Delete($@"{TEMP_PATH}\{fileName}");
 
-        internal static void MergeFiles(string mainFile, string part)
-        {
-            FileStream fs1 = null;
-            FileStream fs2 = null;
-            try
-            {
-                fs1 = File.Open(mainFile, FileMode.Append);
-                fs2 = File.Open(part, FileMode.Open);
-
-                byte[] fs2Content = new byte[fs2.Length];
-                fs2.Read(fs2Content, 0, (int)fs2.Length);
-                fs1.Write(fs2Content, 0, (int)fs2.Length);
-            }
-            catch
-            {
-                throw;
-            }
-            finally
-            {
-                fs1.Close();
-                fs2.Close();
-                File.Delete(part);
-            }
-        }
-
-        internal static void UploadChunk(IFormFile input, string folderUuid, string order)
+        public void UploadChunk(IFormFile input, string folderUuid, string order)
         {
             var path = $@"{TEMP_PATH}{folderUuid}\";
 
@@ -80,22 +63,49 @@ namespace TheBestFileUploader.Services
 
         }
 
-        internal static void UploadComplete(string folderUuid, string fileName)
+        public void UploadComplete(string folderUuid, string fileName)
         {
             var path = $@"{TEMP_PATH}{folderUuid}\";
+            FileStream mainFileStream = null;
+            FileStream partFileStream = null;
 
             try
             {
                 List<string> filePaths = Directory.GetFiles(path).Where(i => !i.EndsWith(fileName)).ToList();
+                mainFileStream = File.Open($"{TEMP_PATH}{fileName}", FileMode.Append);
 
                 foreach (string item in filePaths)
-                    FileService.MergeFiles($"{TEMP_PATH}{fileName}", item);
+                {
+                    try
+                    {                        
+                        partFileStream = File.Open(item, FileMode.Open);
+
+                        byte[] partContent = new byte[partFileStream.Length];
+                        partFileStream.Read(partContent, 0, (int)partFileStream.Length);
+                        mainFileStream.Write(partContent, 0, (int)partFileStream.Length);
+                    }
+                    catch
+                    {
+                        throw;
+                    }
+                    finally
+                    {
+                        partFileStream.Close();
+                        File.Delete(item);
+                    }
+                }
             }
             catch
             {
                 throw;
             }
-            finally { Directory.Delete(path, true); }
+            finally 
+            {
+                mainFileStream.Close();
+                Directory.Delete(path, true);
+            }
         }
+
+        public string GetFilePath(string fileName) => $"{TEMP_PATH}{fileName}";
     }
 }
